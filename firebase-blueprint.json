@@ -1,0 +1,118 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Represents a user in the application.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The user's unique ID." },
+        "email": { "type": "string", "format": "email", "description": "The user's email address." },
+        "displayName": { "type": "string", "description": "The user's display name." },
+        "photoURL": { "type": "string", "description": "The user's photo URL." },
+        "role": { "type": "string", "enum": ["admin", "user"], "description": "The user's role." },
+        "appData": { "type": "string", "description": "JSON stringified app data for syncing (legacy/small data)." }
+      },
+      "required": ["uid", "email"]
+    },
+    "SyncChunk": {
+      "title": "SyncChunk",
+      "description": "A chunk of serialized app data.",
+      "type": "object",
+      "properties": {
+        "data": { "type": "string", "description": "The chunk data." },
+        "index": { "type": "number", "description": "The chunk index." }
+      },
+      "required": ["data", "index"]
+    },
+    "SyncMetadata": {
+      "title": "SyncMetadata",
+      "description": "Metadata for the chunked sync mechanism.",
+      "type": "object",
+      "properties": {
+        "chunkCount": { "type": "number", "description": "Total number of chunks." },
+        "lastUpdated": { "type": "string", "format": "date-time", "description": "Last update timestamp." }
+      },
+      "required": ["chunkCount"]
+    },
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "Represents a chat session.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The session ID." },
+        "userId": { "type": "string", "description": "The owner user ID." },
+        "title": { "type": "string", "description": "The session title." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp." }
+      },
+      "required": ["id", "userId", "createdAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Represents a message in a chat session.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The message ID." },
+        "sessionId": { "type": "string", "description": "The session ID." },
+        "role": { "type": "string", "enum": ["user", "model"], "description": "The message sender role." },
+        "text": { "type": "string", "description": "The message text." },
+        "createdAt": { "type": "number", "description": "Creation timestamp." },
+        "attachments": { "type": "array", "description": "Optional attachments." },
+        "agentLogs": { "type": "array", "description": "Optional agent logs." },
+        "toolsUsed": { "type": "array", "description": "Optional tools used." }
+      },
+      "required": ["id", "sessionId", "role", "text", "createdAt"]
+    },
+    "GlobalFact": {
+      "title": "GlobalFact",
+      "description": "A fact learned by the AGI.",
+      "type": "object",
+      "properties": {
+        "fact": { "type": "string", "description": "The learned fact." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When it was learned." },
+        "learnedFrom": { "type": "string", "description": "User ID who taught it." }
+      },
+      "required": ["fact", "createdAt"]
+    },
+    "BehaviorObservation": {
+      "title": "BehaviorObservation",
+      "description": "An observation about human behavior.",
+      "type": "object",
+      "properties": {
+        "observation": { "type": "string", "description": "The observation." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When it was recorded." },
+        "userId": { "type": "string", "description": "User ID being observed." }
+      },
+      "required": ["observation", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile documents."
+    },
+    "/users/{userId}/sync/{chunkId}": {
+      "schema": "SyncChunk",
+      "description": "Chunks of app data for a user."
+    },
+    "/users/{userId}/sync/metadata": {
+      "schema": "SyncMetadata",
+      "description": "Metadata for chunked sync."
+    },
+    "/sessions/{sessionId}": {
+      "schema": "ChatSession",
+      "description": "Chat session documents."
+    },
+    "/sessions/{sessionId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Messages within a session."
+    },
+    "/global_knowledge/{factId}": {
+      "schema": "GlobalFact",
+      "description": "Global knowledge base."
+    },
+    "/behavior_observations/{obsId}": {
+      "schema": "BehaviorObservation",
+      "description": "Behavioral study data."
+    }
+  }
+}

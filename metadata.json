@@ -1,0 +1,10 @@
+{
+  "name": "Zen AI Max Pro",
+  "description": "A high-fidelity AI assistant by Layth Bouchia. Featuring 30+ personas, 20+ power tools, and a dual-mode UI. Optimized for voice and vision. (System Permissions Reset v2)",
+  "requestFramePermissions": [
+    "microphone",
+    "camera",
+    "geolocation",
+    "display-capture"
+  ]
+}

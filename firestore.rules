@@ -1,0 +1,135 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "leithdev321@gmail.com" && request.auth.token.email_verified == true));
+    }
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidUser(data) {
+      return hasRequiredFields(['uid', 'email']) &&
+             data.uid is string && data.uid.size() > 0 &&
+             data.email is string && isValidEmail(data.email) &&
+             (!('displayName' in data) || data.displayName is string) &&
+             (!('photoURL' in data) || data.photoURL is string) &&
+             (!('role' in data) || data.role in ['admin', 'user']) &&
+             (!('appData' in data) || data.appData is string);
+    }
+
+    function isValidSyncChunk(data) {
+      return hasRequiredFields(['data', 'index']) &&
+             data.data is string &&
+             data.index is number;
+    }
+
+    function isValidSyncMetadata(data) {
+      return hasRequiredFields(['chunkCount']) &&
+             data.chunkCount is number;
+    }
+
+    function isValidSession(data) {
+      return hasRequiredFields(['id', 'userId', 'createdAt']) &&
+             data.id is string && data.id.size() > 0 &&
+             data.userId is string && data.userId.size() > 0 &&
+             (!('title' in data) || data.title is string) &&
+             (data.createdAt is string || data.createdAt is number || data.createdAt is timestamp);
+    }
+
+    function isValidMessage(data) {
+      return hasRequiredFields(['id', 'sessionId', 'role', 'text', 'createdAt']) &&
+             data.id is string && data.id.size() > 0 &&
+             data.sessionId is string && data.sessionId.size() > 0 &&
+             data.role in ['user', 'model'] &&
+             data.text is string &&
+             (data.createdAt is string || data.createdAt is number || data.createdAt is timestamp) &&
+             (!('attachments' in data) || data.attachments is list) &&
+             (!('agentLogs' in data) || data.agentLogs is list) &&
+             (!('toolsUsed' in data) || data.toolsUsed is list);
+    }
+
+    function isValidGlobalFact(data) {
+      return hasRequiredFields(['fact', 'createdAt']) &&
+             data.fact is string && data.fact.size() > 0 &&
+             (data.createdAt is string || data.createdAt is number || data.createdAt is timestamp) &&
+             (!('learnedFrom' in data) || data.learnedFrom is string);
+    }
+
+    function isValidBehaviorObservation(data) {
+      return hasRequiredFields(['observation', 'createdAt']) &&
+             data.observation is string && data.observation.size() > 0 &&
+             (data.createdAt is string || data.createdAt is number || data.createdAt is timestamp) &&
+             (!('userId' in data) || data.userId is string);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+    
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.uid == userId;
+      allow update: if (isOwner(userId) || isAdmin()) && isValidUser(request.resource.data) && (!('uid' in request.resource.data) || request.resource.data.uid == resource.data.uid);
+      allow delete: if isAdmin();
+
+      match /sync/metadata {
+        allow read: if isOwner(userId);
+        allow write: if isOwner(userId) && isValidSyncMetadata(request.resource.data);
+      }
+
+      match /sync/{chunkId} {
+        allow read: if isOwner(userId);
+        allow write: if isOwner(userId) && isValidSyncChunk(request.resource.data);
+      }
+    }
+
+    match /sessions/{sessionId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid && isValidSession(request.resource.data);
+      allow update: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin()) && request.resource.data.userId == resource.data.userId && isValidSession(request.resource.data);
+      allow delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      
+      match /messages/{messageId} {
+        function isSessionOwner() {
+          return get(/databases/$(database)/documents/sessions/$(sessionId)).data.userId == request.auth.uid;
+        }
+        allow read: if isAuthenticated() && (isSessionOwner() || isAdmin());
+        allow create: if isAuthenticated() && isSessionOwner() && isValidMessage(request.resource.data) && request.resource.data.sessionId == sessionId;
+        allow update: if isAuthenticated() && (isSessionOwner() || isAdmin()) && isValidMessage(request.resource.data) && request.resource.data.sessionId == sessionId;
+        allow delete: if isAuthenticated() && (isSessionOwner() || isAdmin());
+      }
+    }
+
+    match /global_knowledge/{factId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidGlobalFact(request.resource.data);
+      allow update: if isAdmin() && isValidGlobalFact(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /behavior_observations/{obsId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidBehaviorObservation(request.resource.data);
+      allow update: if isAdmin() && isValidBehaviorObservation(request.resource.data);
+      allow delete: if isAdmin();
+    }
+  }
+}
